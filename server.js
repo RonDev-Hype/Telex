@@ -68,7 +68,6 @@ on('POST', '/api/signup', 1, ({ b }) => {
   if (!/^[a-zA-Z0-9_]{4,20}$/.test(un)) err(400, 'Username: 4-20 letters, numbers or _.');
   if (!name || name.length > 20 || name.split(/\s+/).length > 2) err(400, 'Name: short, not your full name.');
   if (String(b.password || '').length < 8) err(400, 'Password needs 8+ characters.');
-  chkCaptcha(b.cid, b.ans);
   if (one('select 1 from users where email=? or username=? collate nocase', email, un)) err(409, 'Email or username already taken.');
   const salt = rid();
   const id = Number(run('insert into users(email,username,name,pass,salt) values(?,?,?,?,?)', email, un, name, hash(b.password, salt), salt).lastInsertRowid);
