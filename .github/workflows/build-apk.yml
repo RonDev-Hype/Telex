@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+defaults:
+  run:
+    shell: bash -euxo pipefail {0}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,6 +18,20 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      - name: Debug - environment and files
+        run: |
+          uname -a
+          node -v; npm -v; java -version
+          pwd
+          ls -la
+          for f in app.html icon.png package.json capacitor.config.json; do test -f "$f" && echo "found $f" || { echo "MISSING $f"; exit 1; }; done
+          echo "TELEX_SERVER set: ${{ vars.TELEX_SERVER != '' }}"
+          echo "GOOGLE_CLIENT_ID set: ${{ vars.GOOGLE_CLIENT_ID != '' }}"
+      - name: Install ImageMagick
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+          command -v convert || command -v magick
       - name: Assemble web app
         env:
           SERVER: ${{ vars.TELEX_SERVER }}
@@ -23,29 +40,34 @@ jobs:
           mkdir -p www
           cp app.html www/index.html
           sed -i "s|__SERVER__|${SERVER:-http://10.0.2.2:3000}|g; s|__GCID__|${GCID}|g" www/index.html
+          grep -n "const SERVER=" www/index.html | cut -c1-120
+          ls -la www
       - name: Create Android project
         run: |
           npm install --no-audit --no-fund
           npx cap add android
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application|' $M
+          grep -n "POST_NOTIFICATIONS" $M
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          IM=$(command -v convert || echo "magick")
           for d in android/app/src/main/res/mipmap-*; do
             for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
-              convert icon.png -resize 192x192 "$d/$n.png"
+              $IM icon.png -resize 192x192 "$d/$n.png"
             done
           done
+          ls -R android/app/src/main/res | grep -i mipmap
           npx cap sync android
       - name: Build APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --console=plain
+          ./gradlew assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee ../build.log
+          ls -la app/build/outputs/apk/debug/
           cp app/build/outputs/apk/debug/app-debug.apk ../telex.apk
       - uses: actions/upload-artifact@v4
         with: { name: telex.apk, path: telex.apk }
       - name: Publish beta release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: beta
@@ -67,9 +89,21 @@ jobs:
       - name: Report failure
         if: failure()
         run: |
+          set +e
           {
             echo "## Telex build failed"
-            echo "- Open the failed step above and read its log."
-            echo "- Common fixes: set repo variable TELEX_SERVER, check package.json versions."
-            echo "- Run: ${GITHUB_RUN_ID}"
+            echo "Open the red step above and read its log. Last build log lines:"
+            echo '```'
+            tail -n 40 build.log 2>/dev/null || echo "(no gradle log: failure happened before the Build APK step)"
+            echo '```'
           } >> $GITHUB_STEP_SUMMARY
+      - name: Upload debug logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-logs
+          path: |
+            build.log
+            android/app/build/reports
+          if-no-files-found: ignore
+          
