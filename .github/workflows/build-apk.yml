@@ -74,7 +74,7 @@ jobs:
           name: Telex Beta
           prerelease: true
           files: telex.apk
-          body: "Telex beta build. Public release: December 15, 2026. Not affiliated with Telegram."
+          body: "Telex beta build. Not affiliated with Telegram."
       - name: Report success
         if: success()
         run: |
@@ -106,4 +106,3 @@ jobs:
             build.log
             android/app/build/reports
           if-no-files-found: ignore
-          
