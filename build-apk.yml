@@ -1,0 +1,75 @@
+name: Build Telex APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Assemble web app
+        env:
+          SERVER: ${{ vars.TELEX_SERVER }}
+          GCID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: |
+          mkdir -p www
+          cp app.html www/index.html
+          sed -i "s|__SERVER__|${SERVER:-http://10.0.2.2:3000}|g; s|__GCID__|${GCID}|g" www/index.html
+      - name: Create Android project
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application|' $M
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in android/app/src/main/res/mipmap-*; do
+            for n in ic_launcher ic_launcher_round ic_launcher_foreground; do
+              convert icon.png -resize 192x192 "$d/$n.png"
+            done
+          done
+          npx cap sync android
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --console=plain
+          cp app/build/outputs/apk/debug/app-debug.apk ../telex.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: telex.apk, path: telex.apk }
+      - name: Publish beta release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta
+          name: Telex Beta
+          prerelease: true
+          files: telex.apk
+          body: "Telex beta build. Public release: December 15, 2026. Not affiliated with Telegram."
+      - name: Report success
+        if: success()
+        run: |
+          SIZE=$(du -h telex.apk | cut -f1)
+          {
+            echo "## Telex build succeeded"
+            echo "- File: telex.apk ($SIZE)"
+            echo "- Commit: ${GITHUB_SHA::7}"
+            echo "- Download: Artifacts section below, or the beta release"
+            echo "- Status: Beta, public release December 15, 2026"
+          } >> $GITHUB_STEP_SUMMARY
+      - name: Report failure
+        if: failure()
+        run: |
+          {
+            echo "## Telex build failed"
+            echo "- Open the failed step above and read its log."
+            echo "- Common fixes: set repo variable TELEX_SERVER, check package.json versions."
+            echo "- Run: ${GITHUB_RUN_ID}"
+          } >> $GITHUB_STEP_SUMMARY

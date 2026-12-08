@@ -1,0 +1,7 @@
+{
+  "appId": "com.telex.app",
+  "appName": "Telex",
+  "webDir": "www",
+  "server": { "cleartext": true, "androidScheme": "https" },
+  "android": { "allowMixedContent": true }
+}
