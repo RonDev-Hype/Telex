@@ -4,7 +4,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#010a3d">
 <title>Telex</title>
-<script src="https://accounts.google.com/gsi/client" async></script>
 <style>
 :root{--ink:#010a3d;--deep:#031270;--blue:#1a5cff;--sky:#6c9bff;--mist:#a9c1ff;--r:22px;--ease:cubic-bezier(.34,1.4,.64,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -153,31 +152,23 @@ function intro(){
  $('#go').onclick=()=>{localStorage.seen=1;auth('signup')};
 }
 async function auth(mode){
- let cap=null;
  const signup=mode==='signup';
  A.innerHTML=`<div class="screen"><div class="pad">
  <div style="display:flex;align-items:center;gap:12px;margin:8px 0 22px"><div class="logo glass" style="width:52px;height:52px;border-radius:18px;margin:0"><div style="transform:scale(.6)">${mark}</div></div><h2>Telex</h2></div>
  <h1>${signup?'Create your account':'Welcome back'}</h1><p class="mu" style="margin:0 0 20px">${signup?'No phone number needed.':'Sign in to continue.'}</p>
- <button class="btn white" id="g"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.4z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.7z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.700l3.3-3.300A12 12 0 0 0 1.8 7.1l3.800 3A7.2 7.2 0 0 1 12 4.800z"/></svg>Continue with Google</button>
- <div class="mu sm" style="text-align:center;margin:16px 0">or use email</div>
  ${signup?`<label class="fld"><input id="email" type="email" placeholder="Gmail address" autocomplete="email"></label>
  <label class="fld"><input id="un" placeholder="Username" autocapitalize="none"></label>
  <label class="fld"><input id="nm" placeholder="Name (not your full name)" maxlength="20"></label>`:`<label class="fld"><input id="id" placeholder="Email or username" autocapitalize="none"></label>`}
  <label class="fld"><input id="pw" type="password" placeholder="Password"></label>
- ${signup?`<div class="cap"><img id="ci" alt="captcha"><button class="iconb glass" id="cr">${ic('layers')}</button></div><label class="fld"><input id="ca" placeholder="Type the code above" autocapitalize="none"></label>`:''}
  <div class="err" id="er"></div>
  <button class="btn" id="ok">${signup?'Create account':'Sign in'}</button>
  <button class="btn ghost" id="sw" style="margin-top:12px">${signup?'I already have an account':'Create a new account'}</button>
  <div class="small">Telex is in beta and is not affiliated with Telegram.</div></div></div>`;
  const er=m=>$('#er').textContent=m;
- const lc=async()=>{try{cap=await api('/api/captcha');$('#ci').src='data:image/svg+xml;utf8,'+encodeURIComponent(cap.svg)}catch(e){er(e.message)}};
- if(signup){lc();$('#cr').onclick=lc}
  $('#sw').onclick=()=>auth(signup?'login':'signup');
- $('#g').onclick=()=>{if(!GCID||!window.google)return toast('Google sign-in is not set up yet.');
-  google.accounts.id.initialize({client_id:GCID,callback:async r=>{try{done(await api('/api/google',{credential:r.credential}))}catch(e){er(e.message)}}});google.accounts.id.prompt()};
  $('#ok').onclick=async()=>{er('');$('#ok').disabled=true;
-  try{done(await api(signup?'/api/signup':'/api/login',signup?{email:$('#email').value,username:$('#un').value,name:$('#nm').value,password:$('#pw').value,cid:cap?.id,ans:$('#ca').value}:{id:$('#id').value,password:$('#pw').value}))}
-  catch(e){er(e.message);if(signup)lc()}$('#ok').disabled=false};
+  try{done(await api(signup?'/api/signup':'/api/login',signup?{email:$('#email').value,username:$('#un').value,name:$('#nm').value,password:$('#pw').value}:{id:$('#id').value,password:$('#pw').value}))}
+  catch(e){er(e.message)}$('#ok').disabled=false};
 }
 function done(r){S.tok=localStorage.tok=r.token;S.me=r.user;r.user.birthday?main():birthday()}
 function birthday(){
